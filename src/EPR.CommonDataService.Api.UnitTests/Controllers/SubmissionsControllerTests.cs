@@ -292,6 +292,98 @@ public class SubmissionsControllerTests
     }
 
     [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenApprovedSubmissionsExist_ReturnsOk()
+    {
+        // Arrange
+        var organisationId = Guid.NewGuid();
+        var expectedResponse = _fixture.Create<IList<ApprovedSubmissionWithObligationsEntity>>();
+
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(2025, organisationId))
+            .ReturnsAsync(expectedResponse);
+
+        // Act
+        var result = await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, organisationId);
+
+        // Assert
+        result.Should().NotBeNull().And.BeOfType<OkObjectResult>();
+        ((OkObjectResult)result).Value.Should().Be(expectedResponse);
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenNoApprovedSubmissions_ReturnsNoContent()
+    {
+        // Arrange
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ReturnsAsync(new List<ApprovedSubmissionWithObligationsEntity>());
+
+        // Act
+        var result = await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        // Assert
+        result.Should().NotBeNull().And.BeOfType<NoContentResult>();
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenTimeoutExceptionThrown_ReturnsGatewayTimeout()
+    {
+        // Arrange
+        var expectedErrorMessage = "The operation has timed out.";
+
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ThrowsAsync(new TimeoutException(expectedErrorMessage));
+
+        // Act
+        var result = await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        // Assert
+        result.Should().NotBeNull().And.BeOfType<ObjectResult>();
+        var objectResult = (ObjectResult)result;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status504GatewayTimeout);
+        objectResult.Value.Should().Be(expectedErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenExceptionThrown_ReturnsInternalServerError()
+    {
+        // Arrange
+        var expectedErrorMessage = "An unexpected error occurred.";
+
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ThrowsAsync(new Exception(expectedErrorMessage));
+
+        // Act
+        var result = await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        // Assert
+        result.Should().NotBeNull().And.BeOfType<ObjectResult>();
+        var objectResult = (ObjectResult)result;
+        objectResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        objectResult.Value.Should().Be(expectedErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_LogsWithinAScopeForThePeriodYearAndOrganisation()
+    {
+        // Arrange
+        var organisationId = Guid.NewGuid();
+
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionWithObligationsEntity>>());
+
+        // Act
+        await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, organisationId);
+
+        // Assert
+        _logger.Verify(x => x.BeginScope(It.Is<Dictionary<string, object?>>(scope =>
+            Equals(scope["PeriodYear"], 2025) && Equals(scope["OrganisationId"], organisationId) && scope.ContainsKey("LogPrefix"))), Times.Once);
+    }
+
+    [TestMethod]
     public async Task GetOrganisationRegistrationSubmissions_WhenNationId_IsInvalid_Returns_ReturnsValidationProblem()
     {
         var request = _fixture
