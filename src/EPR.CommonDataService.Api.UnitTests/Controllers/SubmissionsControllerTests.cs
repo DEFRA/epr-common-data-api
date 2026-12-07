@@ -104,6 +104,23 @@ public class SubmissionsControllerTests
         ((OkObjectResult)result).Value.Should().Be(expectedResponse);
     }
 
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithAggregatedPomData_WhenPeriodYearOmitted_UsesCalculatedYear()
+    {
+        var config = _apiConfigOptionsMock.Object.Value;
+        var today = DateTime.UtcNow.Date;
+        var start = new DateTime(today.Year, config.PomDataSubmissionPeriodStartMonth, config.PomDataSubmissionPeriodStartDay, 0, 0, 0, DateTimeKind.Utc);
+        var expectedYear = today >= start ? today.Year - 1 : today.Year - 2;
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsWithAggregatedPomDataMyc(expectedYear, It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionEntity>>());
+
+        var result = await _submissionsController.GetApprovedSubmissionsWithAggregatedPomData("2025-11-01");
+
+        result.Should().BeOfType<OkObjectResult>();
+        _mockSubmissionsService.Verify(x => x.GetApprovedSubmissionsWithAggregatedPomDataMyc(expectedYear, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
     [DataTestMethod]
     [DataRow(2024)]
     [DataRow(2026)]
