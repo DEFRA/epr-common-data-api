@@ -49,15 +49,16 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
     /// Gets a list of submissions with its aggregated POM data that has been approved after a specific point in time.
     /// </summary>
     /// <param name="approvedAfterDateString">String representing a valid [cref="System.DateTime"] in UTC</param>
+    /// <param name="periodYear">Optional submission period year; defaults to the current calculated period year.</param>
     /// <returns>a [cref="System.Collections.Generic.IList&lt;T&gt;"] of [cref="EPR.CommonDataService.Data.Entities.ApprovedSubmissionEntity"]</returns>
-    [HttpGet("v1/pom/approved/{approvedAfterDateString}")]
+    [HttpGet("v1/pom/approved/{approvedAfterDateString}/{periodYear:int?}")]
     [Produces("application/json")]
     [ProducesResponseType(typeof(IList<ApprovedSubmissionEntity>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status504GatewayTimeout)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<IActionResult> GetApprovedSubmissionsWithAggregatedPomData(string approvedAfterDateString)
+    public async Task<IActionResult> GetApprovedSubmissionsWithAggregatedPomData(string approvedAfterDateString, int? periodYear = null)
     {
         logger.LogInformation("{LogPrefix}: SubmissionsController: Api Route 'v1/pom/approved/{ApprovedAfterDateString}'", _logPrefix, approvedAfterDateString);
 
@@ -70,26 +71,26 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
 
         DateTime now = DateTime.UtcNow.Date;
 
-        var periodYear =
+        var effectivePeriodYear = periodYear ?? (
             now >= new DateTime(now.Year, apiConfig.PomDataSubmissionPeriodStartMonth, apiConfig.PomDataSubmissionPeriodStartDay, 0, 0, 0, DateTimeKind.Utc)
                 ? now.Year - 1
-                : now.Year - 2;
+                : now.Year - 2);
 
         var pomDataSubmissionPeriods =
-            periodYear <= 2024
-                ? $"{periodYear}-P1,{periodYear}-P4"
-                : $"{periodYear}-H1,{periodYear}-H2";
+            effectivePeriodYear <= 2024
+                ? $"{effectivePeriodYear}-P1,{effectivePeriodYear}-P4"
+                : $"{effectivePeriodYear}-H1,{effectivePeriodYear}-H2";
 
         try
         {
             var approvedSubmissions =
                 apiConfig.EnableApprovedSubmissionsMyc
-                    ? await submissionsService.GetApprovedSubmissionsWithAggregatedPomDataMyc(periodYear, apiConfig.IncludePackagingTypes, apiConfig.IncludePackagingMaterials)
+                    ? await submissionsService.GetApprovedSubmissionsWithAggregatedPomDataMyc(effectivePeriodYear, apiConfig.IncludePackagingTypes, apiConfig.IncludePackagingMaterials)
                     : await submissionsService.GetApprovedSubmissionsWithAggregatedPomData(approvedAfter, pomDataSubmissionPeriods, apiConfig.IncludePackagingTypes, apiConfig.IncludePackagingMaterials, "L");
 
             if (!approvedSubmissions.Any())
             {
-                logger.LogError("{LogPrefix}: SubmissionsController - GetApprovedSubmissionsWithAggregatedPomData: The period year {PeriodYear} did not return any submissions", _logPrefix, periodYear);
+                logger.LogError("{LogPrefix}: SubmissionsController - GetApprovedSubmissionsWithAggregatedPomData: The period year {PeriodYear} did not return any submissions", _logPrefix, effectivePeriodYear);
                 return NoContent();
             }
 

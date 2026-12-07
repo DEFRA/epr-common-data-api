@@ -104,6 +104,38 @@ public class SubmissionsControllerTests
         ((OkObjectResult)result).Value.Should().Be(expectedResponse);
     }
 
+    [DataTestMethod]
+    [DataRow(2024)]
+    [DataRow(2026)]
+    public async Task GetApprovedSubmissionsWithAggregatedPomData_WhenPeriodYearProvided_PassesItToMycService(int periodYear)
+    {
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsWithAggregatedPomDataMyc(periodYear, It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionEntity>>());
+
+        var result = await _submissionsController.GetApprovedSubmissionsWithAggregatedPomData("2025-11-01", periodYear);
+
+        result.Should().BeOfType<OkObjectResult>();
+        _mockSubmissionsService.Verify(x => x.GetApprovedSubmissionsWithAggregatedPomDataMyc(periodYear, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [DataTestMethod]
+    [DataRow(2024, "2024-P1,2024-P4")]
+    [DataRow(2026, "2026-H1,2026-H2")]
+    public async Task GetApprovedSubmissionsWithAggregatedPomData_WhenPeriodYearProvided_PassesPeriodsToLegacyService(int periodYear, string periods)
+    {
+        _apiConfigOptionsMock.Setup(x => x.Value).Returns(new ApiConfig { EnableApprovedSubmissionsMyc = false });
+        var controller = new SubmissionsController(_mockSubmissionsService.Object, _apiConfigOptionsMock.Object, _logger.Object, _configurationMock.Object);
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsWithAggregatedPomData(It.IsAny<DateTime>(), periods, It.IsAny<string>(), It.IsAny<string>(), "L"))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionEntity>>());
+
+        var result = await controller.GetApprovedSubmissionsWithAggregatedPomData("2025-11-01", periodYear);
+
+        result.Should().BeOfType<OkObjectResult>();
+        _mockSubmissionsService.Verify(x => x.GetApprovedSubmissionsWithAggregatedPomData(It.IsAny<DateTime>(), periods, It.IsAny<string>(), It.IsAny<string>(), "L"), Times.Once);
+    }
+
     [TestMethod]
     public async Task GetApprovedSubmissionsWithAggregatedPomData_EnableApprovedSubmissionsMyc_isFalse()
     {
