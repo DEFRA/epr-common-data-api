@@ -132,10 +132,11 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
     }
 
     /// <summary>
-    /// Gets the approved submissions with their MYC obligation details for one organisation in a given period year.
+    /// Gets the approved submissions with their MYC obligation details for one submitting organisation in a given period year:
+    /// every producer it submitted for. A direct registrant returns itself and any subsidiaries; a compliance scheme returns its members.
     /// </summary>
     /// <param name="periodYear">The submission period year to return obligation data for.</param>
-    /// <param name="organisationId">The organisation's external ID.</param>
+    /// <param name="organisationId">The submitter's external ID: a direct registrant's organisation ID, or a compliance scheme's ID.</param>
     /// <returns>a [cref="System.Collections.Generic.IList&lt;T&gt;"] of [cref="EPR.CommonDataService.Data.Entities.ApprovedSubmissionWithObligationsEntity"]</returns>
     [HttpGet("v1/pom/approved-submissions/{periodYear}/organisation/{organisationId:guid}")]
     [Produces("application/json")]

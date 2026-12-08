@@ -630,9 +630,9 @@ public class SubmissionsServiceTests
         sqlParameters.Should().BeEquivalentTo(new object[]
         {
             new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
-            new SqlParameter("@ExternalId", SqlDbType.VarChar) { Value = organisationId.ToString() },
+            new SqlParameter("@SubmitterId", SqlDbType.VarChar) { Value = organisationId.ToString() },
         });
-        sql.Should().Be("EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsForOrg @PeriodYear, @ExternalId");
+        sql.Should().Be("EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsBySubmitter @PeriodYear, @SubmitterId");
         _databaseTimeoutService.Verify(x => x.SetCommandTimeout(It.IsAny<DbContext>(), It.IsAny<int>()), Times.Once);
     }
 

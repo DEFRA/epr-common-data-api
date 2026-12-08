@@ -99,9 +99,9 @@ public class SubmissionsService(SynapseContext accountsDbContext, IDatabaseTimeo
             _logPrefix, method, periodYear, organisationId);
 
         return RunApprovedSubmissionsProcedure<ApprovedSubmissionWithObligationsEntity>(method,
-            "EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsForOrg @PeriodYear, @ExternalId",
+            "EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsBySubmitter @PeriodYear, @SubmitterId",
             new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
-            new SqlParameter("@ExternalId", SqlDbType.VarChar) { Value = organisationId.ToString() });
+            new SqlParameter("@SubmitterId", SqlDbType.VarChar) { Value = organisationId.ToString() });
     }
 
     private Task<IList<TEntity>> GetApprovedSubmissionsForPeriodYear<TEntity>(string procedure, string method, int periodYear, string includePackagingTypes, string includePackagingMaterials) where TEntity : class
