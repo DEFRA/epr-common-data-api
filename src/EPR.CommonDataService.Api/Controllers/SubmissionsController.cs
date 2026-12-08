@@ -128,11 +128,44 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
             ["PeriodYear"] = periodYear
         });
 
+        return await ApprovedSubmissionsWithObligationsResult(() =>
+            submissionsService.GetApprovedSubmissionsMycWithObligations(periodYear, apiConfig.IncludePackagingTypes, apiConfig.IncludePackagingMaterials));
+    }
+
+    /// <summary>
+    /// Gets the approved submissions with their MYC obligation details for one submitting organisation in a given period year:
+    /// every producer it submitted for. A direct registrant returns itself and any subsidiaries; a compliance scheme returns its members.
+    /// </summary>
+    /// <param name="periodYear">The submission period year to return obligation data for.</param>
+    /// <param name="organisationId">The submitter's external ID: a direct registrant's organisation ID, or a compliance scheme's ID.</param>
+    /// <returns>a [cref="System.Collections.Generic.IList&lt;T&gt;"] of [cref="EPR.CommonDataService.Data.Entities.ApprovedSubmissionWithObligationsEntity"]</returns>
+    [HttpGet("v1/pom/approved-submissions/{periodYear}/organisation/{organisationId:guid}")]
+    [Produces("application/json")]
+    [ProducesResponseType(typeof(IList<ApprovedSubmissionWithObligationsEntity>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status504GatewayTimeout)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> GetApprovedSubmissionsWithObligationsForOrganisation(int periodYear, Guid organisationId)
+    {
+        using var logScope = logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["LogPrefix"] = _logPrefix,
+            ["PeriodYear"] = periodYear,
+            ["OrganisationId"] = organisationId
+        });
+
+        return await ApprovedSubmissionsWithObligationsResult(() =>
+            submissionsService.GetApprovedSubmissionsMycWithObligationsForOrganisation(periodYear, organisationId));
+    }
+
+    private async Task<IActionResult> ApprovedSubmissionsWithObligationsResult(Func<Task<IList<ApprovedSubmissionWithObligationsEntity>>> getApprovedSubmissions)
+    {
         logger.LogInformation("Getting approved submissions with obligations");
 
         try
         {
-            var approvedSubmissions = await submissionsService.GetApprovedSubmissionsMycWithObligations(periodYear, apiConfig.IncludePackagingTypes, apiConfig.IncludePackagingMaterials);
+            var approvedSubmissions = await getApprovedSubmissions();
 
             if (!approvedSubmissions.Any())
             {

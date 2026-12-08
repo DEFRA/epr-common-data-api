@@ -604,6 +604,72 @@ public class SubmissionsServiceTests
     }
 
     [TestMethod]
+    public async Task GetApprovedSubmissionsMycWithObligationsForOrganisation_WhenApprovedSubmissionsExist_ReturnsThem()
+    {
+        // Arrange
+        var expectedResult = _fixture
+            .Build<ApprovedSubmissionWithObligationsEntity>()
+            .CreateMany(10).ToList();
+
+        var periodYear = 2025;
+        var organisationId = Guid.NewGuid();
+
+        var sql = string.Empty;
+        var sqlParameters = Array.Empty<object>();
+
+        _mockSynapseContext
+            .Setup(x => x.RunSqlAsync<ApprovedSubmissionWithObligationsEntity>(It.IsAny<string>(), It.IsAny<object[]>()))
+            .Callback<string, object[]>((s, o) => { sql = s; sqlParameters = o; })
+            .ReturnsAsync(expectedResult);
+
+        // Act
+        var result = await _sut.GetApprovedSubmissionsMycWithObligationsForOrganisation(periodYear, organisationId);
+
+        // Assert
+        result.Should().BeEquivalentTo(expectedResult);
+        sqlParameters.Should().BeEquivalentTo(new object[]
+        {
+            new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
+            new SqlParameter("@SubmitterId", SqlDbType.VarChar) { Value = organisationId.ToString() },
+        });
+        sql.Should().Be("EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsBySubmitter @PeriodYear, @SubmitterId");
+        _databaseTimeoutService.Verify(x => x.SetCommandTimeout(It.IsAny<DbContext>(), It.IsAny<int>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsMycWithObligationsForOrganisation_WhenApprovedSubmissionsDoNotExist_ReturnsEmpty()
+    {
+        // Arrange
+        _mockSynapseContext
+            .Setup(x => x.RunSqlAsync<ApprovedSubmissionWithObligationsEntity>(It.IsAny<string>(), It.IsAny<object[]>()))
+            .ReturnsAsync(Array.Empty<ApprovedSubmissionWithObligationsEntity>());
+
+        // Act
+        var result = await _sut.GetApprovedSubmissionsMycWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Count.Should().Be(0);
+        _databaseTimeoutService.Verify(x => x.SetCommandTimeout(It.IsAny<DbContext>(), It.IsAny<int>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsMycWithObligationsForOrganisation_WhenExceptionOccurs_ShouldThrowDataException()
+    {
+        // Arrange
+        _mockSynapseContext
+            .Setup(x => x.RunSqlAsync<ApprovedSubmissionWithObligationsEntity>(It.IsAny<string>(), It.IsAny<object[]>()))
+            .ThrowsAsync(new Exception("Simulated exception"));
+
+        // Act
+        Func<Task> act = async () => await _sut.GetApprovedSubmissionsMycWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        // Assert
+        await act.Should().ThrowAsync<DataException>();
+        _databaseTimeoutService.Verify(x => x.SetCommandTimeout(It.IsAny<DbContext>(), It.IsAny<int>()), Times.Once);
+    }
+
+    [TestMethod]
     public async Task GetOrganisationRegistrationSubmissionSummaries_CallsStoredProcedure()
     {
         const int PageSize = 10;

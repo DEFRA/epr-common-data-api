@@ -92,22 +92,39 @@ public class SubmissionsService(SynapseContext accountsDbContext, IDatabaseTimeo
     public Task<IList<ApprovedSubmissionWithObligationsEntity>> GetApprovedSubmissionsMycWithObligations(int periodYear, string includePackagingTypes, string includePackagingMaterials) =>
         GetApprovedSubmissionsForPeriodYear<ApprovedSubmissionWithObligationsEntity>("dbo.sp_GetApprovedSubmissionsMycWithObligations", nameof(GetApprovedSubmissionsMycWithObligations), periodYear, includePackagingTypes, includePackagingMaterials);
 
-    private async Task<IList<TEntity>> GetApprovedSubmissionsForPeriodYear<TEntity>(string procedure, string method, int periodYear, string includePackagingTypes, string includePackagingMaterials) where TEntity : class
+    public Task<IList<ApprovedSubmissionWithObligationsEntity>> GetApprovedSubmissionsMycWithObligationsForOrganisation(int periodYear, Guid organisationId)
+    {
+        const string method = nameof(GetApprovedSubmissionsMycWithObligationsForOrganisation);
+        logger.LogInformation("{LogPrefix}: SubmissionsService - {Method}: Get approved submissions for period year {PeriodYear} and organisation {OrganisationId}",
+            _logPrefix, method, periodYear, organisationId);
+
+        return RunApprovedSubmissionsProcedure<ApprovedSubmissionWithObligationsEntity>(method,
+            "EXECUTE dbo.sp_GetApprovedSubmissionsMycWithObligationsBySubmitter @PeriodYear, @SubmitterId",
+            new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
+            new SqlParameter("@SubmitterId", SqlDbType.VarChar) { Value = organisationId.ToString() });
+    }
+
+    private Task<IList<TEntity>> GetApprovedSubmissionsForPeriodYear<TEntity>(string procedure, string method, int periodYear, string includePackagingTypes, string includePackagingMaterials) where TEntity : class
     {
         logger.LogInformation("{LogPrefix}: SubmissionsService - {Method}: Get approved submissions for period year {PeriodYear}, " +
             "including packaging types {IncludePackagingTypes} and including packaging materials {IncludePackagingMaterials}",
             _logPrefix, method, periodYear, includePackagingTypes, includePackagingMaterials);
 
-        var sql = $"EXECUTE {procedure} @PeriodYear, @IncludePackagingTypes, @IncludePackagingMaterials";
+        return RunApprovedSubmissionsProcedure<TEntity>(method,
+            $"EXECUTE {procedure} @PeriodYear, @IncludePackagingTypes, @IncludePackagingMaterials",
+            new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
+            new SqlParameter("@IncludePackagingTypes", SqlDbType.VarChar) { Value = includePackagingTypes ?? (object)DBNull.Value },
+            new SqlParameter("@IncludePackagingMaterials", SqlDbType.VarChar) { Value = includePackagingMaterials ?? (object)DBNull.Value });
+    }
+
+    private async Task<IList<TEntity>> RunApprovedSubmissionsProcedure<TEntity>(string method, string sql, params SqlParameter[] parameters) where TEntity : class
+    {
         logger.LogInformation("{LogPrefix}: SubmissionsService - {Method}: executing query {Sql}", _logPrefix, method, sql);
 
         try
         {
             databaseTimeoutService.SetCommandTimeout(accountsDbContext, 320);
-            var paginatedResponse = await accountsDbContext.RunSqlAsync<TEntity>(sql,
-                new SqlParameter("@PeriodYear", SqlDbType.VarChar) { Value = periodYear.ToString() },
-                new SqlParameter("@IncludePackagingTypes", SqlDbType.VarChar) { Value = includePackagingTypes ?? (object)DBNull.Value },
-                new SqlParameter("@IncludePackagingMaterials", SqlDbType.VarChar) { Value = includePackagingMaterials ?? (object)DBNull.Value });
+            var paginatedResponse = await accountsDbContext.RunSqlAsync<TEntity>(sql, parameters);
 
             logger.LogInformation("{LogPrefix}: SubmissionsService - {Method}: Response received from stored procedure", _logPrefix, method);
             return paginatedResponse;
