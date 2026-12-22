@@ -6,6 +6,7 @@ using EPR.CommonDataService.Data.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using Newtonsoft.Json;
 using System.Globalization;
 using System.Net;
@@ -159,6 +160,12 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
             submissionsService.GetApprovedSubmissionsMycWithObligationsForOrganisation(periodYear, organisationId));
     }
 
+    /// <summary>
+    /// How long a caller may reuse an approved-submissions answer, sent as Cache-Control max-age (SUB-491). Synapse
+    /// refreshes hourly, so an answer reused for this long misses at most one refresh. Errors are not cached.
+    /// </summary>
+    public static readonly TimeSpan ApprovedSubmissionsMaxAge = TimeSpan.FromHours(1);
+
     private async Task<IActionResult> ApprovedSubmissionsWithObligationsResult(Func<Task<IList<ApprovedSubmissionWithObligationsEntity>>> getApprovedSubmissions)
     {
         logger.LogInformation("Getting approved submissions with obligations");
@@ -166,6 +173,8 @@ public class SubmissionsController(ISubmissionsService submissionsService, IOpti
         try
         {
             var approvedSubmissions = await getApprovedSubmissions();
+
+            Response.GetTypedHeaders().CacheControl = new CacheControlHeaderValue { MaxAge = ApprovedSubmissionsMaxAge };
 
             if (!approvedSubmissions.Any())
             {
