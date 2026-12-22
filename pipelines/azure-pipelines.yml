@@ -11,10 +11,10 @@ parameters:
   - name: sonarqubeInstance
     displayName: 'Select SonarQube version'
     type: string
-    default: 'SonarQube'
+    default: 'SonarQubeLatest'
     values:
     - 'SonarQube'
-    # - 'SonarQubeLatest'
+    - 'SonarQubeLatest'
 
 pool: DEFRA-COMMON-UBUNTU-SSV3
 
