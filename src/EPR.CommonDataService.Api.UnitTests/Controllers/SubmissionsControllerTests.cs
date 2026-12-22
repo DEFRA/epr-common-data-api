@@ -433,6 +433,54 @@ public class SubmissionsControllerTests
     }
 
     [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligations_WhenApprovedSubmissionsExist_LetsCallersCacheTheAnswerForAnHour()
+    {
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligations(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionWithObligationsEntity>>());
+
+        await _submissionsController.GetApprovedSubmissionsWithObligations(2025);
+
+        _submissionsController.Response.Headers.CacheControl.ToString().Should().Be("max-age=3600");
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenApprovedSubmissionsExist_LetsCallersCacheTheAnswerForAnHour()
+    {
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ReturnsAsync(_fixture.Create<IList<ApprovedSubmissionWithObligationsEntity>>());
+
+        await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        _submissionsController.Response.Headers.CacheControl.ToString().Should().Be("max-age=3600");
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligationsForOrganisation_WhenNoApprovedSubmissions_LetsCallersCacheTheAnswerForAnHour()
+    {
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligationsForOrganisation(It.IsAny<int>(), It.IsAny<Guid>()))
+            .ReturnsAsync(new List<ApprovedSubmissionWithObligationsEntity>());
+
+        await _submissionsController.GetApprovedSubmissionsWithObligationsForOrganisation(2025, Guid.NewGuid());
+
+        _submissionsController.Response.Headers.CacheControl.ToString().Should().Be("max-age=3600");
+    }
+
+    [TestMethod]
+    public async Task GetApprovedSubmissionsWithObligations_WhenItFails_DoesNotLetCallersCacheTheError()
+    {
+        _mockSubmissionsService
+            .Setup(x => x.GetApprovedSubmissionsMycWithObligations(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()))
+            .ThrowsAsync(new TimeoutException("The operation has timed out."));
+
+        await _submissionsController.GetApprovedSubmissionsWithObligations(2025);
+
+        _submissionsController.Response.Headers.CacheControl.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public async Task GetOrganisationRegistrationSubmissions_WhenNationId_IsInvalid_Returns_ReturnsValidationProblem()
     {
         var request = _fixture
